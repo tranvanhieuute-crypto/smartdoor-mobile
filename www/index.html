@@ -264,17 +264,35 @@ async function submitAuth() {
   if (!u || p.length < 4) { errEl.textContent = "Nhập tên đăng nhập và mật khẩu >= 4 ký tự!"; return; }
 
   try {
-    const r = await fetch(`${FB_URL}/app_accounts/${encodeURIComponent(u)}.json`);
-    const acc = await r.json();
+    const fbKey = u.replace(/[.#$\[\]\/]/g, "_");
+    let acc = null;
+    let fbOk = false;
+    try {
+      const r = await fetch(`${FB_URL}/app_accounts/${encodeURIComponent(fbKey)}.json`);
+      const data = await r.json();
+      if (r.ok && !(data && data.error)) {
+        fbOk = true;
+        acc = data;
+      }
+    } catch (_) {}
+
+    const localMap = JSON.parse(localStorage.getItem("sd_local_accounts") || "{}");
+    if (!fbOk) acc = localMap[fbKey] || null;
+
     if (authMode === "register") {
       if (acc) { errEl.textContent = "Tài khoản đã tồn tại!"; return; }
       const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
       const hash = await pbkdf2Hex(p, salt);
-      await fetch(`${FB_URL}/app_accounts/${encodeURIComponent(u)}.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: u, salt_hex: salt, password_hash: hash, role: "admin", created_at: Date.now() })
-      });
+      const newAcc = { username: u, salt_hex: salt, password_hash: hash, role: "admin", created_at: Date.now() };
+      localMap[fbKey] = newAcc;
+      localStorage.setItem("sd_local_accounts", JSON.stringify(localMap));
+      if (fbOk) {
+        await fetch(`${FB_URL}/app_accounts/${encodeURIComponent(fbKey)}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newAcc)
+        });
+      }
     } else {
       if (!acc || !acc.salt_hex) { errEl.textContent = "Tài khoản không tồn tại!"; return; }
       const hash = await pbkdf2Hex(p, acc.salt_hex);
@@ -284,7 +302,7 @@ async function submitAuth() {
     localStorage.setItem("sd_user", u);
     showPairGate();
   } catch (e) {
-    errEl.textContent = "Lỗi kết nối Firebase: " + e.message;
+    errEl.textContent = "Lỗi xác thực: " + e.message;
   }
 }
 
