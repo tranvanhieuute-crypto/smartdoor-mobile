@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#090e1a">
+  <title>SmartDoor AI Mobile</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg: #090e1a;
+      --card: #111827;
+      --card2: #0f172a;
+      --border: #1e293b;
+      --primary: #38bdf8;
+      --primary-btn: #0284c7;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 76px; }
+    .hidden { display: none !important; }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .title { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .sub { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+    .btn { border: none; border-radius: 10px; padding: 11px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: #fff; transition: 0.15s; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary-btn); }
+    .btn-success { background: #059669; }
+    .btn-danger { background: #dc2626; }
+    .btn-warn { background: #d97706; }
+    .btn-ghost { background: #1e293b; color: #e2e8f0; }
+    .btn-full { width: 100%; }
+    .fg { margin-bottom: 12px; }
+    .fg label { display: block; font-size: 12px; color: var(--primary); font-weight: 600; margin-bottom: 5px; }
+    .fc { width: 100%; background: var(--card2); border: 1px solid #334155; color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none; }
+    .fc:focus { border-color: var(--primary); }
+    .topbar { background: var(--card2); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 20; }
+    .badge { padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .b-ok { background: #064e3b; color: #6ee7b7; }
+    .b-warn { background: #78350f; color: #fde68a; }
+    .b-err { background: #7f1d1d; color: #fca5a5; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { flex: 1; text-align: center; padding: 9px; border-radius: 9px; background: var(--card2); color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; border: 1px solid var(--border); }
+    .tab.active { background: var(--primary-btn); color: #fff; border-color: var(--primary); }
+    .stream-box { position: relative; width: 100%; aspect-ratio: 4/3; background: #020617; border-radius: 12px; overflow: hidden; border: 1px solid #334155; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+    .stream-box img, .stream-box video { width: 100%; height: 100%; object-fit: cover; }
+    .oval-guide { position: absolute; width: 52%; height: 74%; border: 2.5px dashed #38bdf8; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 999px rgba(2,6,23,0.42); }
+    .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .slot { background: var(--card2); border: 1px solid #334155; border-radius: 10px; padding: 6px; text-align: center; }
+    .slot.done { border-color: var(--success); background: #064e3b33; }
+    .slot img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; margin-bottom: 4px; }
+    .slot-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card2); border-top: 1px solid var(--border); display: flex; z-index: 30; }
+    .nav-btn { flex: 1; padding: 10px 4px; text-align: center; color: var(--muted); font-size: 11px; cursor: pointer; background: none; border: none; }
+    .nav-btn.active { color: var(--primary); font-weight: 700; }
+    .nav-btn i { display: block; font-size: 17px; margin-bottom: 3px; }
+    .log-item { display: flex; gap: 10px; align-items: center; padding: 10px; background: var(--card2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+    .log-item img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: #1e293b; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. AUTH GATE (PBKDF2-HMAC-SHA256 + FIREBASE) -->
+  <div id="authView" class="wrap" style="padding-top:32px;">
+    <div class="card">
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="width:54px;height:54px;border-radius:50%;background:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:8px;">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div class="title">SmartDoor AI Mobile</div>
+        <div class="sub">Ứng dụng điều khiển khóa cửa độc lập trên điện thoại (Không cần máy tính)</div>
+      </div>
+
+      <div class="tabs">
+        <div id="tabLogin" class="tab active" onclick="setAuthTab('login')">Đăng nhập</div>
+        <div id="tabReg" class="tab" onclick="setAuthTab('register')">Đăng ký mới</div>
+      </div>
+
+      <div class="fg">
+        <label>TÊN ĐĂNG NHẬP</label>
+        <input id="authUser" class="fc" placeholder="Ví dụ: admin">
+      </div>
+      <div class="fg">
+        <label>MẬT KHẨU</label>
+        <input id="authPass" type="password" class="fc" placeholder="Nhập mật khẩu">
+      </div>
+      <div id="authErr" class="sub" style="color:#f87171;margin-bottom:10px;"></div>
+      <button id="btnAuth" class="btn btn-primary btn-full" onclick="submitAuth()">
+        <i class="fa-solid fa-right-to-bracket"></i> ĐĂNG NHẬP
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. PAIR GATE (CHỌN KẾT NỐI LAN / CLOUD / AP SETUP) -->
+  <div id="pairView" class="wrap hidden" style="padding-top:20px;">
+    <div class="card">
+      <div class="title"><i class="fa-solid fa-link" style="color:var(--primary);"></i> Chọn kết nối tới ESP32-S3</div>
+      <div class="sub" style="margin-bottom:14px;">Tài khoản: <b id="pairUserLbl" style="color:#fff;"></b></div>
+
+      <div class="fg">
+        <label>1. ĐIỀU KHIỂN TỪ XA QUA CLOUD (4G / KHÁC WI-FI)</label>
+        <button class="btn btn-success btn-full" onclick="enterApp('cloud')">
+          <i class="fa-solid fa-cloud"></i> Kết nối Chế độ Cloud Từ Xa
+        </button>
+      </div>
+
+      <div class="fg" style="margin-top:16px;">
+        <label>2. KẾT NỐI TRỰC TIẾP CÙNG WI-FI (LAN)</label>
+        <div style="display:flex;gap:8px;">
+          <input id="lanIpInput" class="fc" placeholder="IP ESP32-S3 (vd: 192.168.1.102)">
+          <button class="btn btn-primary" onclick="enterApp('lan')">Kết nối</button>
+        </div>
+      </div>
+
+      <div class="fg" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+        <label>3. CÀI WI-FI LẦN ĐẦU CHO MẠCH MỚI (SÓNG SMARTDOOR_SETUP)</label>
+        <div class="sub" style="margin-bottom:8px;">Bắt Wi-Fi <b>SmartDoor_Setup</b> (mật khẩu 12345678) trên điện thoại rồi nhập Wi-Fi nhà bên dưới:</div>
+        <input id="apSsid" class="fc" placeholder="Tên Wi-Fi nhà (2.4GHz)" style="margin-bottom:8px;">
+        <input id="apPass" type="password" class="fc" placeholder="Mật khẩu Wi-Fi nhà" style="margin-bottom:8px;">
+        <button class="btn btn-warn btn-full" onclick="sendApWifiConfig()">
+          <i class="fa-solid fa-wifi"></i> Nạp Wi-Fi vào ESP32-S3 (192.168.4.1)
+        </button>
+      </div>
+
+      <button class="btn btn-ghost btn-full" style="margin-top:8px;" onclick="logoutApp()">Đăng xuất</button>
+    </div>
+  </div>
+
+  <!-- 3. MAIN MOBILE APP -->
+  <div id="mainView" class="hidden">
+    <div class="topbar">
+      <div>
+        <div style="font-weight:700;font-size:15px;">SmartDoor AI</div>
+        <div id="connModeLbl" class="sub" style="font-size:11px;">Đang đồng bộ...</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="espOnlineBadge" class="badge b-warn">Đang dò...</span>
+        <button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;" onclick="showPairGate()"><i class="fa-solid fa-sliders"></i></button>
+      </div>
+    </div>
+
+    <!-- TAB DASHBOARD -->
+    <div id="tabDash" class="wrap">
+      <div class="card" style="text-align:center;">
+        <div id="doorIcon" style="font-size:38px;color:var(--success);margin-bottom:6px;"><i class="fa-solid fa-lock"></i></div>
+        <div id="doorStateTxt" class="title">ĐANG KHÓA AN TOÀN</div>
+        <div id="doorSubTxt" class="sub" style="margin-bottom:14px;">Sẵn sàng nhận lệnh từ điện thoại</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="sendCmd('OPEN')"><i class="fa-solid fa-key"></i> Mở Khóa</button>
+          <button class="btn btn-success" style="flex:1;" onclick="sendCmd('FACE_SCAN_ON')"><i class="fa-solid fa-face-viewfinder"></i> Quét Mặt Cửa</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="title" style="font-size:14.5px;margin:0;"><i class="fa-solid fa-video" style="color:var(--primary);"></i> Camera Cửa</div>
+          <button class="btn btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="toggleDoorCamera()">Bật / Tắt</button>
+        </div>
+        <div class="stream-box">
+          <img id="doorCamImg" src="" alt="Nhấn Bật để xem camera cửa">
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB ENROLL (CAMERA ĐIỆN THOẠI 3 GÓC) -->
+    <div id="tabEnroll" class="wrap hidden">
+      <div class="card">
+        <div class="title"><i class="fa-solid fa-camera" style="color:var(--primary);"></i> Quét 3 Góc Mặt Bằng Camera Điện Thoại</div>
+        <div class="sub" style="margin-bottom:10px;">Chụp rõ nét 3 góc mặt bằng camera trước điện thoại rồi gửi thẳng vào Flash ESP32-S3 (Yêu cầu cùng Wi-Fi với khóa).</div>
+
+        <div class="stream-box">
+          <video id="phoneVid" autoplay playsinline muted style="transform:scaleX(-1);"></video>
+          <div class="oval-guide"></div>
+          <canvas id="phoneCanvas" width="640" height="480" class="hidden"></canvas>
+          <input id="phoneFileIn" type="file" accept="image/*" capture="user" class="hidden" onchange="onFilePhoto(this)">
+        </div>
+
+        <div class="slots">
+          <div id="mSlot0" class="slot"><img id="mImg0" class="hidden"><div class="slot-lbl">1. Nhìn thẳng</div></div>
+          <div id="mSlot1" class="slot"><img id="mImg1" class="hidden"><div class="slot-lbl">2. Nghiêng trái</div></div>
+          <div id="mSlot2" class="slot"><img id="mImg2" class="hidden"><div class="slot-lbl">3. Nghiêng phải</div></div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button id="btnCapPose" class="btn btn-primary" style="flex:2;" onclick="capturePhonePose()">
+            <i class="fa-solid fa-camera"></i> Chụp Góc 1/3 (Nhìn thẳng)
+          </button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="resetPhonePoses()"><i class="fa-solid fa-rotate-left"></i> Làm lại</button>
+        </div>
+
+        <div class="fg">
+          <label>HỌ VÀ TÊN THÀNH VIÊN</label>
+          <input id="mEnrollName" class="fc" placeholder="Ví dụ: Trần Văn Hiếu">
+        </div>
+        <div class="fg">
+          <label>VAI TRÒ</label>
+          <select id="mEnrollRole" class="fc">
+            <option value="Chủ nhà">Chủ nhà</option>
+            <option value="Thành viên">Thành viên</option>
+          </select>
+        </div>
+        <button id="btnSaveEnroll" class="btn btn-success btn-full" disabled onclick="commitPhoneEnroll()">
+          <i class="fa-solid fa-check"></i> Lưu Vào Khóa ESP32-S3 (0/3 góc)
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB HISTORY -->
+    <div id="tabHistory" class="wrap hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div class="title" style="margin:0;">Lịch sử & Cảnh báo</div>
+          <button class="btn btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="loadHistory()"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div id="historyList" class="sub">Đang tải...</div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <button id="navDash" class="nav-btn active" onclick="switchTab('dash')"><i class="fa-solid fa-house"></i>Điều khiển</button>
+      <button id="navEnroll" class="nav-btn" onclick="switchTab('enroll')"><i class="fa-solid fa-user-plus"></i>Quét mặt</button>
+      <button id="navHist" class="nav-btn" onclick="switchTab('history')"><i class="fa-solid fa-clock-rotate-left"></i>Lịch sử</button>
+    </div>
+  </div>
+
+<script>
+const FB_URL = "https://du-an-khoa-cua-ai-default-rtdb.firebaseio.com";
+let authMode = "login";
+let currentUser = localStorage.getItem("sd_user") || "";
+let connMode = localStorage.getItem("sd_mode") || "cloud";
+let espIp = localStorage.getItem("sd_ip") || "";
+let doorCamOn = false;
+let phoneStream = null;
+let capturedPoses = [null, null, null];
+let currentPoseIdx = 0;
+
+function setAuthTab(m) {
+  authMode = m;
+  document.getElementById("tabLogin").classList.toggle("active", m === "login");
+  document.getElementById("tabReg").classList.toggle("active", m === "register");
+  document.getElementById("btnAuth").innerHTML = m === "login"
+    ? '<i class="fa-solid fa-right-to-bracket"></i> ĐĂNG NHẬP'
+    : '<i class="fa-solid fa-user-plus"></i> ĐĂNG KÝ TÀI KHOẢN';
+}
+
+async function pbkdf2Hex(password, saltHex) {
+  const enc = new TextEncoder();
+  const keyMat = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const saltBytes = new Uint8Array(saltHex.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" }, keyMat, 256);
+  return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function submitAuth() {
+  const u = document.getElementById("authUser").value.trim().toLowerCase();
+  const p = document.getElementById("authPass").value;
+  const errEl = document.getElementById("authErr");
+  errEl.textContent = "";
+  if (!u || p.length < 4) { errEl.textContent = "Nhập tên đăng nhập và mật khẩu >= 4 ký tự!"; return; }
+
+  try {
+    const r = await fetch(`${FB_URL}/app_accounts/${encodeURIComponent(u)}.json`);
+    const acc = await r.json();
+    if (authMode === "register") {
+      if (acc) { errEl.textContent = "Tài khoản đã tồn tại!"; return; }
+      const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
+      const hash = await pbkdf2Hex(p, salt);
+      await fetch(`${FB_URL}/app_accounts/${encodeURIComponent(u)}.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: u, salt_hex: salt, password_hash: hash, role: "admin", created_at: Date.now() })
+      });
+    } else {
+      if (!acc || !acc.salt_hex) { errEl.textContent = "Tài khoản không tồn tại!"; return; }
+      const hash = await pbkdf2Hex(p, acc.salt_hex);
+      if (hash !== acc.password_hash) { errEl.textContent = "Mật khẩu không chính xác!"; return; }
+    }
+    currentUser = u;
+    localStorage.setItem("sd_user", u);
+    showPairGate();
+  } catch (e) {
+    errEl.textContent = "Lỗi kết nối Firebase: " + e.message;
+  }
+}
+
+function showPairGate() {
+  stopPhoneCam();
+  document.getElementById("authView").classList.add("hidden");
+  document.getElementById("mainView").classList.add("hidden");
+  document.getElementById("pairView").classList.remove("hidden");
+  document.getElementById("pairUserLbl").textContent = currentUser;
+  document.getElementById("lanIpInput").value = espIp;
+}
+
+function logoutApp() {
+  localStorage.removeItem("sd_user");
+  currentUser = "";
+  document.getElementById("pairView").classList.add("hidden");
+  document.getElementById("mainView").classList.add("hidden");
+  document.getElementById("authView").classList.remove("hidden");
+}
+
+async function sendApWifiConfig() {
+  const ssid = document.getElementById("apSsid").value.trim();
+  const password = document.getElementById("apPass").value;
+  if (!ssid) return alert("Nhập tên Wi-Fi nhà!");
+  try {
+    const res = await fetch("http://192.168.4.1/api/wifi/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `ssid=${encodeURIComponent(ssid)}&password=${encodeURIComponent(password)}`
+    });
+    const d = await res.json();
+    alert(d.ok ? "Đã nạp Wi-Fi! Hãy chuyển điện thoại về Wi-Fi nhà rồi kết nối." : "Lỗi nạp Wi-Fi");
+  } catch (e) {
+    alert("Không kết nối được 192.168.4.1. Hãy chắc chắn điện thoại đang bắt Wi-Fi SmartDoor_Setup!");
+  }
+}
+
+function enterApp(mode) {
+  connMode = mode;
+  if (mode === "lan") {
+    espIp = document.getElementById("lanIpInput").value.trim();
+    if (!espIp) return alert("Nhập IP LAN của ESP32-S3!");
+    localStorage.setItem("sd_ip", espIp);
+  }
+  localStorage.setItem("sd_mode", connMode);
+  document.getElementById("pairView").classList.add("hidden");
+  document.getElementById("mainView").classList.remove("hidden");
+  document.getElementById("connModeLbl").textContent = connMode === "lan" ? `LAN trực tiếp (${espIp})` : "Cloud từ xa (Firebase)";
+  pollStatus();
+}
+
+function switchTab(t) {
+  ["tabDash", "tabEnroll", "tabHistory"].forEach(id => document.getElementById(id).classList.add("hidden"));
+  ["navDash", "navEnroll", "navHist"].forEach(id => document.getElementById(id).classList.remove("active"));
+  if (t === "dash") {
+    stopPhoneCam();
+    document.getElementById("tabDash").classList.remove("hidden");
+    document.getElementById("navDash").classList.add("active");
+  } else if (t === "enroll") {
+    document.getElementById("tabEnroll").classList.remove("hidden");
+    document.getElementById("navEnroll").classList.add("active");
+    startPhoneCam();
+  } else {
+    stopPhoneCam();
+    document.getElementById("tabHistory").classList.remove("hidden");
+    document.getElementById("navHist").classList.add("active");
+    loadHistory();
+  }
+}
+
+async function sendCmd(action) {
+  if (connMode === "lan" && espIp) {
+    try {
+      const ep = action === "OPEN" ? "/api/door/open" : "/api/face/test_mode?mode=1";
+      await fetch(`http://${espIp}${ep}`, { method: "POST" });
+      alert("Đã gửi lệnh trực tiếp tới ESP32-S3!");
+      return;
+    } catch (e) {}
+  }
+  const cmdId = Date.now();
+  await fetch(`${FB_URL}/cloud_cmd.json`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cmd_id: cmdId, action, ts: Math.floor(cmdId / 1000) })
+  });
+  alert("Đã gửi lệnh qua Firebase Cloud!");
+}
+
+function toggleDoorCamera() {
+  doorCamOn = !doorCamOn;
+  const img = document.getElementById("doorCamImg");
+  if (!doorCamOn) { img.src = ""; return; }
+  if (connMode === "lan" && espIp) {
+    img.src = `http://${espIp}:81/stream?t=${Date.now()}`;
+  } else {
+    sendCmd("CLOUD_VIEW_ON");
+  }
+}
+
+async function pollStatus() {
+  if (!currentUser) return;
+  try {
+    const r = await fetch(`${FB_URL}/device_status.json`);
+    const st = await r.json();
+    if (st && st.lan_ip && !espIp) { espIp = st.lan_ip; localStorage.setItem("sd_ip", espIp); }
+    const badge = document.getElementById("espOnlineBadge");
+    if (st && st.heartbeat_seq) {
+      badge.className = "badge b-ok";
+      badge.textContent = "ESP32 Online";
+    }
+  } catch (e) {}
+  setTimeout(pollStatus, 3500);
+}
+
+// PHONE CAMERA 3-ANGLE ENROLLMENT
+async function startPhoneCam() {
+  stopPhoneCam();
+  const vid = document.getElementById("phoneVid");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.getElementById("btnCapPose").onclick = () => document.getElementById("phoneFileIn").click();
+    return;
+  }
+  try {
+    phoneStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    vid.srcObject = phoneStream;
+    await vid.play();
+  } catch (e) {
+    document.getElementById("btnCapPose").onclick = () => document.getElementById("phoneFileIn").click();
+  }
+}
+
+function stopPhoneCam() {
+  if (phoneStream) { phoneStream.getTracks().forEach(t => t.stop()); phoneStream = null; }
+}
+
+function capturePhonePose() {
+  if (currentPoseIdx >= 3) return;
+  const vid = document.getElementById("phoneVid");
+  const canvas = document.getElementById("phoneCanvas");
+  if (!vid || vid.readyState < 2) { document.getElementById("phoneFileIn").click(); return; }
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(vid, 0, 0, 640, 480);
+  setPoseData(canvas.toDataURL("image/jpeg", 0.86));
+}
+
+function onFilePhoto(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.getElementById("phoneCanvas");
+      canvas.getContext("2d").drawImage(img, 0, 0, 640, 480);
+      setPoseData(canvas.toDataURL("image/jpeg", 0.86));
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(f);
+  input.value = "";
+}
+
+function setPoseData(dataUrl) {
+  capturedPoses[currentPoseIdx] = dataUrl;
+  const img = document.getElementById(`mImg${currentPoseIdx}`);
+  img.src = dataUrl;
+  img.classList.remove("hidden");
+  document.getElementById(`mSlot${currentPoseIdx}`).classList.add("done");
+  currentPoseIdx++;
+  const labels = ["1/3 (Nhìn thẳng)", "2/3 (Nghiêng trái)", "3/3 (Nghiêng phải)", "Đã đủ 3/3 góc!"];
+  document.getElementById("btnCapPose").innerHTML = `<i class="fa-solid fa-camera"></i> Chụp Góc ${labels[Math.min(currentPoseIdx, 3)]}`;
+  document.getElementById("btnSaveEnroll").disabled = (currentPoseIdx < 3);
+  document.getElementById("btnSaveEnroll").innerHTML = `<i class="fa-solid fa-check"></i> Lưu Vào Khóa ESP32-S3 (${currentPoseIdx}/3 góc)`;
+}
+
+function resetPhonePoses() {
+  capturedPoses = [null, null, null];
+  currentPoseIdx = 0;
+  for (let i = 0; i < 3; i++) {
+    document.getElementById(`mImg${i}`).classList.add("hidden");
+    document.getElementById(`mSlot${i}`).classList.remove("done");
+  }
+  document.getElementById("btnCapPose").innerHTML = '<i class="fa-solid fa-camera"></i> Chụp Góc 1/3 (Nhìn thẳng)';
+  document.getElementById("btnSaveEnroll").disabled = true;
+  document.getElementById("btnSaveEnroll").innerHTML = '<i class="fa-solid fa-check"></i> Lưu Vào Khóa ESP32-S3 (0/3 góc)';
+}
+
+async function commitPhoneEnroll() {
+  const name = document.getElementById("mEnrollName").value.trim();
+  const role = document.getElementById("mEnrollRole").value;
+  if (!name) return alert("Nhập họ và tên!");
+  if (!espIp) return alert("Chưa có IP LAN của ESP32-S3! Hãy kết nối cùng Wi-Fi với khóa.");
+  const btn = document.getElementById("btnSaveEnroll");
+  btn.disabled = true;
+  btn.textContent = "Đang nạp 3 góc vào Flash ESP32-S3...";
+  try {
+    for (let i = 0; i < 3; i++) {
+      const blob = await (await fetch(capturedPoses[i])).blob();
+      const fd = new FormData();
+      fd.append("pose_idx", String(i));
+      fd.append("image", blob, `pose_${i}.jpg`);
+      const r = await fetch(`http://${espIp}/api/enroll/pose`, { method: "POST", body: fd });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.message || `Góc ${i+1} không thấy mặt rõ`);
+    }
+    const rc = await fetch(`http://${espIp}/api/enroll/commit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, role })
+    });
+    const dc = await rc.json();
+    if (!dc.ok) throw new Error(dc.message || "Lỗi lưu Flash");
+    alert("Đăng ký thành công vào bộ nhớ Flash ESP32-S3!");
+    resetPhonePoses();
+    document.getElementById("mEnrollName").value = "";
+  } catch (e) {
+    alert("Lỗi: " + e.message);
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-check"></i> Lưu Vào Khóa ESP32-S3 (3/3 góc)';
+  }
+}
+
+async function loadHistory() {
+  const el = document.getElementById("historyList");
+  try {
+    const r = await fetch(`${FB_URL}/history.json`);
+    const data = await r.json();
+    if (!data) { el.textContent = "Chưa có lịch sử."; return; }
+    const items = Object.values(data).reverse().slice(0, 20);
+    el.innerHTML = items.map(it => `
+      <div class="log-item">
+        <div style="flex:1;">
+          <div style="font-weight:700;font-size:13.5px;">${it.name || "Không rõ"}</div>
+          <div class="sub" style="font-size:11.5px;">${it.time || ""} — ${it.detail || ""}</div>
+        </div>
+        <span class="badge ${it.type === 'spoof' ? 'b-err' : 'b-ok'}">${it.type === 'spoof' ? 'GIẢ MẠO' : 'MỞ CỬA'}</span>
+      </div>
+    `).join("");
+  } catch (e) {
+    el.textContent = "Lỗi tải lịch sử Cloud.";
+  }
+}
+
+if (currentUser) showPairGate();
+</script>
+</body>
+</html>
